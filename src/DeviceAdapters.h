@@ -11,7 +11,6 @@
 
 #include "StripAdapter.h"
 #include "TimeSource.h"
-#include "WifiConnector.h"
 #include "wordclock/ConfigJson.h"
 #include "wordclock/Ports.h"
 #include "wordclock/WebApi.h"
@@ -80,6 +79,12 @@ public:
                 Serial.printf("[wifi] verbunden, %s\n", WiFi.localIP().toString().c_str());
                 attempts_ = 0;
             }
+            // Der AP war nur Notbehelf, solange das Heimnetz fehlte. Bliebe er
+            // offen, meldete der Gesundheitskanal weiter "wartet auf
+            // Einrichtung" -- ApMode rangiert dort vor allem ausser kaputter
+            // Konfiguration --, und nach jedem Routerneustart ueber zwei
+            // Minuten liefe das blaue Lauflicht, bis jemand den Stecker zieht.
+            if (apActive_) closeAp();
             return;
         }
         if (ssid_.isEmpty() || int32_t(nowMs - nextAttemptMs_) < 0) return;
@@ -112,6 +117,13 @@ private:
         WiFi.mode(ssid_.isEmpty() ? WIFI_AP : WIFI_AP_STA);
         WiFi.softAP("Wortuhr-Setup");
         Serial.printf("[wifi] AP offen: Wortuhr-Setup, %s\n", WiFi.softAPIP().toString().c_str());
+    }
+
+    void closeAp() {
+        apActive_ = false;
+        // Schaltet nur den AP-Teil ab, die Station-Verbindung bleibt stehen.
+        WiFi.softAPdisconnect(true);
+        Serial.println("[wifi] AP geschlossen, Heimnetz wieder da");
     }
 
     String ssid_, pass_;
