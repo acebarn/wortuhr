@@ -157,7 +157,12 @@ void loop() {
     // noch senden. ArduinoOTA.handle() kehrt erst zurueck, wenn das Abbild
     // geschrieben ist -- der Rest der Schleife kommt dann von selbst nicht mehr
     // dran, und das ist die Absicht.
-    ota.poll(network.connected(), app.secrets().get(SecretKey::OtaPass));
+    //
+    // Auch ueber den eigenen AP: eine Uhr, die das Heimnetz nicht mehr findet,
+    // soll sich von dort aus noch neu bespielen lassen. Das Kennwort schuetzt
+    // dort wie hier.
+    ota.poll(network.connected() || network.apActive(),
+             app.secrets().get(SecretKey::OtaPass));
 
     web.poll();
     bootGuard.poll(nowMs);

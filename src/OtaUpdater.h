@@ -33,9 +33,9 @@ public:
 
     // `password` kommt aus den Zugangsdaten und kann sich zur Laufzeit aendern
     // -- die Webapp darf es setzen, ohne dass jemand neu startet.
-    void poll(bool wifiConnected, const char* password) {
+    void poll(bool reachable, const char* password) {
         if (!started_) {
-            if (!wifiConnected || !password || !*password) return;
+            if (!reachable || !password || !*password) return;
             start(password);
             return;
         }
