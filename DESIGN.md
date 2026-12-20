@@ -30,9 +30,15 @@ ungerade Zeile: index = y*11 + x
 Die Minutenpunkte sind die Fortsetzung des Strips nach dem letzten Buchstaben.
 Sie werden in der Reihenfolge 113, 112, 111, 110 zugeschaltet (1 bis 4 Minuten).
 
-> **Offen:** Welcher Strip-Index physisch in welcher Ecke sitzt, ist nicht dokumentiert
-> und muss einmal am Gerät ausgemessen werden. Blockiert nichts außer der endgültigen
-> Zuordnung der Fehlercodes.
+Die vier Eckpunkte laufen **gegen den Uhrzeigersinn ab oben rechts** (am Gerät
+ausgemessen). Die Rasterausrichtung wurde dabei bestätigt: erste LED oben rechts,
+Zeile 0 oben.
+
+```
+Punkt 1 (112) ──── Punkt 0 (113)
+      │                  │
+Punkt 2 (111) ──── Punkt 3 (110)
+```
 
 ---
 
@@ -55,7 +61,11 @@ Fest, weil in die Frontplatte geschnitten. Keine Umlaute.
 ```
 
 **Dialekt:** `DREIVIERTEL` für :45, nicht „VIERTEL VOR". Für :20 und :40 wird
-`ZEHN VOR HALB` / `ZEHN NACH HALB` verwendet, obwohl ZWANZIG im Raster steht.
+auf die **volle Stunde** bezogen — `ZWANZIG NACH <laufende>` und
+`ZWANZIG VOR <kommende>` — nicht auf die halbe.
+
+Daraus folgt eine Besonderheit: Der Stundenbezug springt bei **:25**, nicht bei
+:20. „Zwanzig nach sieben" meint sieben, „fünf vor halb acht" meint acht.
 
 **Überlappungen im Raster** (bewusst, nie gleichzeitig aktiv):
 `ELF`/`FUNF` teilen sich Index 51, `ZEHN`/`NEUN` teilen sich Index 102,
@@ -118,6 +128,10 @@ Der Rhythmus ist der Träger; Farbe und Anzahl präzisieren nur.
 
 - **Warnung** — die Anzahl bleibt die Minute, nur die Farbe ändert sich.
   Die Uhrzeit ist korrekt, du verlierst keine Information.
+  *Ausnahme:* Bei Minute 0, 5, 10 … leuchtet regulär kein einziger Punkt — eine
+  Warnung wäre dort unsichtbar, die Uhr also ein Fünftel der Zeit warnblind.
+  Deshalb zeigt eine Warnung mindestens einen Punkt. Der Rhythmus macht sie
+  eindeutig; die Minutenangabe ist in diesem einen Fall um eins zu hoch.
 - **Kritisch** — Anzahl *und* Farbe werden zum Fehlercode. Zulässig, weil in diesen
   Zuständen keine gültige Zeit existiert, die die Minuten anzeigen könnten.
   Die Punkte lügen also nie.
@@ -201,8 +215,23 @@ gleichzeitig die Buchstaben. Sie sind daher an Anlässe gebunden:
 - **Zur vollen Stunde** — 2–3 s, im Nacht- und Aus-Zustand unterdrückt
 - **Von HA ausgelöst** — als Primitiv `anim` im Notify-Vertrag
 - **Als Dauermodus** — gestartet aus einer HA-Szene
+- **Ambient** — spielt alle Presets in zufälliger Reihenfolge, jedes eine Minute
 
 *Nicht* umgesetzt: Animationen bei Geräte-Zustandsübergängen.
+
+**Zum Ambient-Modus.** Er widerspricht dem ursprünglichen Satz „kein wählbarer
+Modus, der dauerhaft mit der Uhrzeit um dieselbe Fläche konkurriert" — und der
+war aus dem Altprojekt begründet, wo eine dauerhafte Spirale die Uhr unlesbar
+machte. Der Satz gilt weiter für die *Voreinstellung*; der Modus ist deshalb aus,
+bis ihn jemand einschaltet. Drei Dinge unterscheiden ihn von der gescheiterten
+Spirale: er ist ausdrücklich gewählt und mit einem Schalter wieder weg, er weicht
+allem, was Absicht ist (HA-Telegramme und Stundenschlag haben Vorrang), und er
+schweigt im Nacht- und Aus-Zustand. Ein Ambient-Modus, der um drei Uhr morgens
+Konfetti wirft, wäre genau der Grund, aus dem jemand den Stecker zieht.
+
+Die Reihenfolge ist eine Permutation, kein Los je Wechsel: gewürfelt käme
+dieselbe Animation gelegentlich zweimal hintereinander, und das fällt genau dann
+auf, wenn jemand hinsieht.
 
 **Der Dauermodus läuft, bis HA ihn beendet**, mit genau zwei Ausnahmen:
 Abriss der MQTT-Verbindung und Beginn eines Nacht- oder Aus-Fensters.
@@ -221,10 +250,28 @@ dieselben Bausteine, andere Dauer und Deckung.
 | `noise` | Skalierung, Tempo, Palette |
 | `sparkle` | Dichte, Abklingzeit, Palette |
 | `fire` | eigenes Wärmemodell — aus den anderen nicht darstellbar |
+| `rainbow` | Ursprung, Tempo, Waberstärke — eigene Palette: das Spektrum |
+| `spiral` | Ursprung, Armzahl, Ganghöhe, Tempo, Palette |
+| `comet` | Ursprung, Bahnradius, Schweiflänge, Tempo, Palette |
+| `confetti` | Dichte, Abklingzeit, Tempo — eigene Palette: das Spektrum |
 
-**Presets** (`matrix`, `nordlicht`, `silvester`, `sonnenaufgang`) sind benannte
-Parameterbündel als Tabelle in der Firmware, kein eigener Code. HA kann jeden
-Parameter einzeln überschreiben.
+`rainbow` ist das einzige Primitiv ohne Stützfarben. Zwei Farben können einen
+Regenbogen nicht beschreiben; `from`/`to` bleiben dort wirkungslos. Es ist auch
+kein `ripple` mit anderer Palette: der Abstand zum Ursprung wird von zwei
+ungleich schnellen Wellen verbogen, bevor daraus ein Farbton wird — deshalb
+wabern die Ringe, statt bloß zu pulsieren.
+
+**Presets** (`matrix`, `nordlicht`, `silvester`, `sonnenaufgang`, `feuer`,
+`welle`, `tropfen`, `plasma`, `regenbogen`, `wirbel`, `komet`, `konfetti`,
+`ozean`, `glut`) sind benannte Parameterbündel als Tabelle in der Firmware,
+kein eigener Code. `ozean` und `glut` bringen deshalb keine Zeile Logik mit:
+das eine ist `noise` in einer Farbfamilie, das andere `fire` mit kurzen Zungen.
+
+> **Teilweise umgesetzt:** Das Design sagt, *ein* Primitivsatz speise alle drei
+> Rollen. Stundenschlag und Dauermodus teilen sich den `Animator`. Der
+> Minutenübergang arbeitet weiterhin eigenständig im `ClockRenderer` — er wirkt
+> auf die Buchstaben der Wortkette, die Animationen auf die ganze Fläche. Das
+> zusammenzuführen hieße, Primitiven eine Deckungsmaske zu geben; verschoben.
 
 ### 7.4 Geparkt
 
@@ -289,8 +336,29 @@ Waschmaschine und Mülltonne existieren ausschließlich als HA-Automationen.
 }
 ```
 
+**Die sechs Primitive:**
+
+| Style | Wirkung |
+|---|---|
+| `tint` | färbt das Wortfeld um, ruhig |
+| `pulse` | färbt um **und** atmet |
+| `blink` | färbt um **und** blinkt |
+| `glyph` | 11×10-Bitmap über dem Wortfeld, nur gesetzte Bits decken ab |
+| `word` | hebt ein Rasterwort hervor |
+| `anim` | ersetzt die Basis-Ebene durch eine Animation |
+
+Umfärben **ersetzt** den Farbton und behält die Helligkeit je Pixel — es ist
+nicht multiplikativ. Multiplikation kann nie aufhellen: ein blauer `tint` auf
+der bernsteinfarbenen Uhr ergäbe ein dunkles Petrol statt Blau, weil Bernstein
+kaum Blauanteil hat. Verlauf, Übergang und Geisterwörter bleiben dabei erhalten.
+
+Ist das Sekundenatmen aktiv, weicht `pulse` selbsttätig auf `blink` aus — sonst
+wäre es vom Grundrhythmus nicht mehr zu trennen.
+
 **Prioritätsstapel:** Dauerzustände liegen unten, kurze Ereignisse legen sich darüber
 und fallen nach Ablauf ab — der Dauerzustand ist danach automatisch wieder sichtbar.
+Sichtbar ist immer nur der oberste Eintrag; bei gleicher Priorität der zuletzt
+eingetroffene.
 
 **Selbstheilung:** `ttl` ist Pflicht außer bei ausdrücklichem `ttl: 0`. Auch
 `ttl: 0`-Kanäle verfallen, wenn MQTT länger als 10 Minuten weg ist. Sonst färbt ein
@@ -338,8 +406,36 @@ Die IP-Adresse wird **nicht** dauerhaft auf dem Raster angezeigt.
 | Build | PlatformIO, Framework Arduino | reproduzierbar, Libs versioniert, Host-Tests |
 | LEDs | NeoPixelBus | DMA/UART auf ESP8266, sperrt keine Interrupts |
 | MQTT | PubSubClient | klein, synchron, bewährt |
-| OTA | `espota` nach dem ersten USB-Flash | |
-| Tests | `env:native`, `test_framework = custom` | Kern ohne Hardware prüfbar |
+| OTA | `espota` nach dem ersten USB-Flash | Kennwortpflicht, Fortschritt auf der Frontplatte |
+| Tests | `env:native`, Unity | Kern ohne Hardware prüfbar |
+| Vorschau | `env:preview` | Panel im Terminal, ohne zu flashen |
+| Simulator | `env:sim` | ganze Anwendung auf dem Rechner, echter Broker |
+
+Die Vorschau benutzt die echte Kette `ClockRenderer → Compositor`, keine
+Nachbildung — sonst würde sie etwas zeigen, das die Uhr nicht tut.
+
+```
+pio run -e preview && .pio/build/preview/program --help
+```
+
+### Simulator
+
+Firmware und Simulator führen **denselben** Code aus: `wordclock::App` ist
+portabel, unterschiedlich sind nur die Adapter hinter `Ports`. Ein Simulator,
+der die Schleife nachbaut, würde mit der Zeit etwas anderes zeigen als das
+Gerät tut — und genau das soll er ausschließen.
+
+```
+brew services start mosquitto
+pio run -e sim && .pio/build/sim/program --help
+
+mosquitto_sub -v -t 'homeassistant/#' -t 'wortuhr/#'
+mosquitto_pub -t wortuhr/set/brightness -m 200
+```
+
+Zwei getrennte Zeitachsen: `millis()` läuft in Echtzeit, damit Übergänge
+beurteilbar bleiben; die Wanduhr läuft beschleunigt, damit ein Tag-Nacht-Wechsel
+nicht acht Stunden dauert.
 
 **Logging:** HA-Diagnose-Entitäten als Dauerkanal, RAM-Ringpuffer über `/api/log`
 für Details, Serial nur bei Entwicklung. Das UDP-Multicast-Logging entfällt.
@@ -348,8 +444,20 @@ für Details, Serial nur bei Entwicklung. Das UDP-Multicast-Logging entfällt.
 
 ---
 
+## 10a. Speicherlage (Stand: Webapp fertig)
+
+| | RAM | Flash |
+|---|---|---|
+| vor Webserver | 43,2 % | 33,9 % |
+| mit Webserver + mDNS | **56,0 %** | 39,7 % |
+
+~36 kB freier Heap. Der Sprung kommt von `ESP8266WebServer` und mDNS. Für den
+Betrieb reicht das, aber es ist der Posten, den weitere Features zuerst treffen.
+
+---
+
 ## 11. Offene Punkte
 
-- Physische Zuordnung der vier Eckpunkte zu den Strip-Indizes 110–113
 - Digitaluhr: 3×4-Ziffer oder Farbtrennung
 - `glyph`-Primitiv: Format und Kodierung der 11×10-Bitmap
+- Webapp und AP sind noch **nie am Gerät gelaufen** — nur im Simulator geprüft
